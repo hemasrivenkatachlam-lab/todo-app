@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do List | Hemasri V</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 1rem/1.5 system-ui, sans-serif; background: linear-gradient(135deg,#0b5563,#1d2b64) fixed; color: #10222b; padding: 1rem; }
+main { max-width: 34rem; margin: 2rem auto; background: #fff; border-radius: 1rem; padding: 1.25rem; }
+h1 { margin-bottom: 1rem; }
+form, .filters, li, footer { display: flex; align-items: center; gap: .5rem; }
+input[type=text] { flex: 1; min-width: 0; font: inherit; padding: .6rem; border: 2px solid #c5d2d9; border-radius: .5rem; }
+button { font: inherit; cursor: pointer; border: 2px solid #0b5563; background: #fff; color: #0b5563; border-radius: .5rem; padding: .45rem .8rem; }
+button[type=submit], .filters button[aria-pressed=true] { background: #0b5563; color: #fff; }
+.filters { margin: 1rem 0; flex-wrap: wrap; }
+ul { list-style: none; }
+li { padding: .6rem 0; border-bottom: 1px solid #e3eaee; }
+li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li.done span { text-decoration: line-through; color: #6b7b83; }
+input[type=checkbox] { width: 1.2rem; height: 1.2rem; accent-color: #0b5563; }
+footer { justify-content: space-between; margin-top: 1rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>My To-Do List</h1>
+  <form id="form">
+    <input type="text" id="input" placeholder="Add a task" aria-label="New task" required>
+    <button type="submit">Add</button>
+  </form>
+  <div class="filters" id="filters">
+    <button type="button" data-filter="all">All</button>
+    <button type="button" data-filter="active">Active</button>
+    <button type="button" data-filter="completed">Completed</button>
+  </div>
+  <ul id="list"></ul>
+  <footer>
+    <span id="count"></span>
+    <button type="button" id="clear">Clear completed</button>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'todos';
+
+// State
+let todos = [];
+let filter = 'all';
+try { todos = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(todos)); } catch (e) {}
+}
+
+function el(tag, props) {
+  return Object.assign(document.createElement(tag), props);
+}
+
+// Read: build the DOM from state
+function render() {
+  const shown = todos.filter(t =>
+    filter === 'all' || (filter === 'completed') === t.done);
+
+  $('list').replaceChildren(...shown.map(t => {
+    const li = el('li', { className: t.done ? 'done' : '' });
+    li.dataset.id = t.id;
+    const box = el('input', { type: 'checkbox', checked: t.done, ariaLabel: 'Mark complete' });
+    const edit = el('button', { type: 'button', textContent: 'Edit' });
+    const del = el('button', { type: 'button', textContent: 'Delete' });
+    edit.dataset.action = 'edit';
+    del.dataset.action = 'delete';
+    li.append(box, el('span', { textContent: t.text }), edit, del);
+    return li;
+  }));
+
+  $('count').textContent = `${todos.filter(t => !t.done).length} task(s) left`;
+  document.querySelectorAll('[data-filter]').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.filter === filter));
+}
+
+function update() { save(); render(); }
+
+// Create
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = $('input').value.trim();
+  if (!text) return;
+  todos.push({ id: Date.now(), text, done: false });
+  $('input').value = '';
+  update();
+});
+
+// Update and delete: one delegated listener each
+$('list').addEventListener('change', e => {
+  const id = Number(e.target.closest('li').dataset.id);
+  todos.find(t => t.id === id).done = e.target.checked;
+  update();
+});
+
+$('list').addEventListener('click', e => {
+  const action = e.target.dataset.action;
+  if (!action) return;
+  const id = Number(e.target.closest('li').dataset.id);
+  if (action === 'delete') {
+    todos = todos.filter(t => t.id !== id);
+  } else {
+    const todo = todos.find(t => t.id === id);
+    const text = prompt('Edit task', todo.text);
+    if (text && text.trim()) todo.text = text.trim();
+  }
+  update();
+});
+
+$('filters').addEventListener('click', e => {
+  if (!e.target.dataset.filter) return;
+  filter = e.target.dataset.filter;
+  render();
+});
+
+$('clear').addEventListener('click', () => {
+  todos = todos.filter(t => !t.done);
+  update();
+});
+
+render();
+</script>
+</body>
+</html>
